@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -45,28 +46,60 @@ import { createSendScreenBase, styles } from './Send.styles';
 type SendProps = NativeStackScreenProps<RootStackParamList, typeof ROUTES.Send>;
 
 const SendScreen: React.FC<SendProps> = ({ navigation, route }) => {
-  const { walletAddress, publicKeyHex, chainKey, result, initialRecipient } =
-    route.params;
+  const {
+    walletAddress,
+    publicKeyHex,
+    chainKey,
+    result,
+    initialRecipient,
+    initialAmount,
+  } = route.params;
   const { t } = useSettings();
   const colors = useWalletColors();
   const screenBase = useMemo(() => createSendScreenBase(colors), [colors]);
   const network = getNetworkConfig(chainKey);
   const balanceState = useWalletBalance(walletAddress, network);
   const [recipient, setRecipient] = useState(initialRecipient ?? '');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(initialAmount ?? '');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(false);
+  // Android 15+ draws edge-to-edge for targetSdk 35+, so adjustResize no longer shrinks the
+  // window and KeyboardAvoidingView misses the keyboard: lift the review sheet by hand.
+  const [androidKeyboardInset, setAndroidKeyboardInset] = useState(0);
+  const reviewScrollRef = useRef<ScrollView>(null);
   const [gasLimit, _setGasLimit] = useState(DEFAULT_GAS_LIMIT);
   const gasPriceGwei = useSuggestedGasPriceGwei(network);
   const assetSymbol = getAssetSymbol(network);
   const isTokenTransfer = Boolean(network.portfolioTokenAddress);
 
   useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    const showSub = Keyboard.addListener('keyboardDidShow', event => {
+      setAndroidKeyboardInset(event.endCoordinates.height);
+      // keep the PIN field in view above the keyboard
+      requestAnimationFrame(() => reviewScrollRef.current?.scrollToEnd({ animated: true }));
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setAndroidKeyboardInset(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     if (initialRecipient) {
       setRecipient(initialRecipient);
     }
   }, [initialRecipient]);
+
+  useEffect(() => {
+    if (initialAmount) {
+      setAmount(initialAmount);
+    }
+  }, [initialAmount]);
 
   useEffect(() => {
     if (!result) {
@@ -249,10 +282,13 @@ const SendScreen: React.FC<SendProps> = ({ navigation, route }) => {
               onPress={() => setShowReview(false)}
             />
             <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               keyboardVerticalOffset={Platform.OS === 'ios' ? 16 : 0}
               pointerEvents="box-none"
-              style={styles.sheetKeyboardAvoider}
+              style={[
+                styles.sheetKeyboardAvoider,
+                androidKeyboardInset > 0 && { paddingBottom: androidKeyboardInset },
+              ]}
             >
               <View style={styles.sheetCard}>
                 <View style={styles.sheetGrab} />
@@ -272,6 +308,8 @@ const SendScreen: React.FC<SendProps> = ({ navigation, route }) => {
                 </View>
 
                 <ScrollView
+                  ref={reviewScrollRef}
+                  style={styles.sheetScroll}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={styles.sheetScrollContent}

@@ -108,6 +108,7 @@ const QRScannerScreen: React.FC<Props> = ({ navigation, route }) => {
         publicKeyHex,
         chainKey: chainKey as WalletHomeNetworkKey,
         initialRecipient: parsed.address,
+        initialAmount: parsed.amount,
       });
     },
     [getFallbackChainKey, navigation, publicKeyHex, t, walletAddress],

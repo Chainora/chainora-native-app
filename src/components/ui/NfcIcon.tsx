@@ -8,68 +8,51 @@ type NfcIconProps = {
   color?: string;
 };
 
+// Contactless symbol: three right-facing arcs sharing a centre near the left edge.
+const ARC_RADII = [0.22, 0.4, 0.58];
+const ARC_OPACITY = [1, 0.85, 0.6];
+
 export const NfcIcon: React.FC<NfcIconProps> = ({
   size = 56,
   color = THEME.primary,
 }) => {
-  const arcWidth = size * 0.22;
-  const gap = size * 0.08;
+  const stroke = Math.max(2, size * 0.085);
+  const centreX = size * 0.18;
+  const centreY = size / 2;
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
-      <View
-        style={[
-          styles.arc,
-          {
-            width: size * 0.32,
-            height: arcWidth,
-            borderRadius: arcWidth / 2,
-            backgroundColor: color,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.arc,
-          styles.arcMiddle,
-          {
-            width: size * 0.52,
-            height: arcWidth,
-            borderRadius: arcWidth / 2,
-            backgroundColor: color,
-            marginTop: gap,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.arc,
-          styles.arcOuter,
-          {
-            width: size * 0.72,
-            height: arcWidth,
-            borderRadius: arcWidth / 2,
-            backgroundColor: color,
-            marginTop: gap,
-          },
-        ]}
-      />
+      {ARC_RADII.map((ratio, index) => {
+        const radius = size * ratio;
+        return (
+          <View
+            key={ratio}
+            style={[
+              styles.arc,
+              {
+                width: radius * 2,
+                height: radius * 2,
+                borderRadius: radius,
+                borderWidth: stroke,
+                borderRightColor: color,
+                left: centreX - radius,
+                top: centreY - radius,
+                opacity: ARC_OPACITY[index],
+              },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: 'relative',
   },
   arc: {
-    alignSelf: 'center',
-  },
-  arcMiddle: {
-    opacity: 0.85,
-  },
-  arcOuter: {
-    opacity: 0.6,
+    position: 'absolute',
+    borderColor: 'transparent',
   },
 });

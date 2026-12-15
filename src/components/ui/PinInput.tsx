@@ -2,14 +2,17 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   Pressable,
+  ScrollView,
   StyleProp,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 
+import { NfcIcon } from './NfcIcon';
 import { PinKeypad } from './PinKeypad';
 import {
   PIN_COLORS,
@@ -19,6 +22,12 @@ import {
   PIN_SANS_FONT_SEMIBOLD,
   pinShadow,
 } from './pinTheme';
+
+// 'nfc' renders the contactless symbol; Ionicons has no NFC glyph.
+export type PinHeroIconName = React.ComponentProps<typeof Ionicons>['name'] | 'nfc';
+
+// Below this window height the screen variant switches to the compact keypad and hero.
+const SHORT_SCREEN_HEIGHT = 860;
 
 type PinInputProps = {
   value: string;
@@ -33,7 +42,7 @@ type PinInputProps = {
   disabled?: boolean;
   submitDisabled?: boolean;
   variant?: 'screen' | 'card';
-  heroIconName?: React.ComponentProps<typeof Ionicons>['name'];
+  heroIconName?: PinHeroIconName;
   animateHero?: boolean;
   showHero?: boolean;
   squareIndicators?: boolean;
@@ -52,9 +61,10 @@ type PinInputProps = {
 };
 
 const Hero: React.FC<{
-  iconName?: React.ComponentProps<typeof Ionicons>['name'];
+  iconName?: PinHeroIconName;
   animateHero: boolean;
-}> = ({ iconName = 'wifi-outline', animateHero }) => {
+  compact?: boolean;
+}> = ({ iconName = 'nfc', animateHero, compact = false }) => {
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -103,10 +113,14 @@ const Hero: React.FC<{
   );
 
   return (
-    <View style={styles.heroWrap}>
-      <Animated.View style={[styles.heroRing, animatedStyle]} />
-      <View style={styles.heroCore}>
-        <Ionicons name={iconName} size={34} color={PIN_COLORS.signalBright} />
+    <View style={[styles.heroWrap, compact && styles.heroWrapCompact]}>
+      <Animated.View style={[styles.heroRing, compact && styles.heroRingCompact, animatedStyle]} />
+      <View style={[styles.heroCore, compact && styles.heroCoreCompact]}>
+        {iconName === 'nfc' ? (
+          <NfcIcon size={compact ? 32 : 38} color={PIN_COLORS.signalBright} />
+        ) : (
+          <Ionicons name={iconName} size={compact ? 28 : 34} color={PIN_COLORS.signalBright} />
+        )}
       </View>
     </View>
   );
@@ -125,7 +139,7 @@ export const PinInput: React.FC<PinInputProps> = ({
   disabled = false,
   submitDisabled = false,
   variant = 'card',
-  heroIconName = 'wifi-outline',
+  heroIconName = 'nfc',
   animateHero = true,
   showHero = true,
   squareIndicators = false,
@@ -141,6 +155,9 @@ export const PinInput: React.FC<PinInputProps> = ({
   style,
 }) => {
   const filled = value.slice(0, length).length;
+  const { height: windowHeight } = useWindowDimensions();
+  const isScreen = variant === 'screen';
+  const isShortScreen = isScreen && windowHeight < SHORT_SCREEN_HEIGHT;
 
   const handleDigit = (digit: string) => {
     if (disabled) {
@@ -164,12 +181,10 @@ export const PinInput: React.FC<PinInputProps> = ({
     onChange?.(value.slice(0, -1));
   };
 
-  return (
-    <View style={[styles.container, variant === 'screen' && styles.screenContainer, style]}>
-      {headerSlot}
-
+  const body = (
+    <>
       {typeof progressCurrent === 'number' && typeof progressTotal === 'number' ? (
-        <View style={styles.progressWrap}>
+        <View style={[styles.progressWrap, isShortScreen && styles.progressWrapShort]}>
           {progressLabel ? <Text style={styles.progressLabel}>{progressLabel}</Text> : null}
           <View style={styles.progressRow}>
             {Array.from({ length: progressTotal }, (_, index) => (
@@ -186,8 +201,10 @@ export const PinInput: React.FC<PinInputProps> = ({
         </View>
       ) : null}
 
-      <View style={styles.header}>
-        {showHero ? <Hero iconName={heroIconName} animateHero={animateHero} /> : null}
+      <View style={[styles.header, isShortScreen && styles.headerShort]}>
+        {showHero ? (
+          <Hero iconName={heroIconName} animateHero={animateHero} compact={isShortScreen} />
+        ) : null}
         {title ? <Text style={[styles.title, variant === 'screen' && styles.titleScreen]}>{title}</Text> : null}
         {subtitle ? (
           <Text style={[styles.subtitle, variant === 'screen' && styles.subtitleScreen]}>{subtitle}</Text>
@@ -213,11 +230,36 @@ export const PinInput: React.FC<PinInputProps> = ({
           onDigit={handleDigit}
           onBackspace={handleBackspace}
           disabled={disabled}
-          compact={variant === 'card'}
+          compact={variant === 'card' || isShortScreen}
         />
       </View>
+    </>
+  );
 
-      <View style={[styles.actions, variant === 'screen' && styles.actionsScreen]}>
+  return (
+    <View style={[styles.container, isScreen && styles.screenContainer, style]}>
+      {headerSlot}
+
+      {isScreen ? (
+        // The CTA stays pinned below; only the body scrolls if it still does not fit.
+        <ScrollView
+          style={styles.screenBody}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          {body}
+        </ScrollView>
+      ) : (
+        body
+      )}
+
+      <View
+        style={[
+          styles.actions,
+          isScreen && styles.actionsScreen,
+          isShortScreen && styles.actionsScreenShort,
+        ]}
+      >
         {footerSlot}
         {ctaLabel ? (
           <Pressable
@@ -248,9 +290,15 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 8,
   },
+  screenBody: {
+    flex: 1,
+  },
   progressWrap: {
     gap: 8,
     marginBottom: 18,
+  },
+  progressWrapShort: {
+    marginBottom: 14,
   },
   progressLabel: {
     color: PIN_COLORS.textSoft,
@@ -284,12 +332,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 18,
   },
+  headerShort: {
+    marginBottom: 14,
+  },
   heroWrap: {
     width: 110,
     height: 110,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
+  },
+  heroWrapCompact: {
+    width: 84,
+    height: 84,
+    marginBottom: 8,
   },
   heroRing: {
     position: 'absolute',
@@ -298,6 +354,11 @@ const styles = StyleSheet.create({
     borderRadius: 52,
     borderWidth: 1,
     borderColor: 'rgba(79, 180, 255, 0.24)',
+  },
+  heroRingCompact: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
   },
   heroCore: {
     width: 82,
@@ -309,6 +370,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...pinShadow(PIN_COLORS.signalBright),
+  },
+  heroCoreCompact: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
   },
   title: {
     color: PIN_COLORS.text,
@@ -382,6 +448,9 @@ const styles = StyleSheet.create({
   actionsScreen: {
     marginTop: 'auto',
     paddingTop: 20,
+  },
+  actionsScreenShort: {
+    paddingTop: 14,
   },
   primaryButton: {
     minHeight: 56,

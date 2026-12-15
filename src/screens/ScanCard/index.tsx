@@ -9,6 +9,7 @@ import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 
+import { NfcIcon } from '@components/ui/NfcIcon';
 import { PinInput } from '@components/ui/PinInput';
 import { ScanCardShell } from '@components/auth/ScanCardShell';
 import type { ScanCardFlowKind, ScanMode } from '@app-types/wallet';
@@ -753,11 +754,7 @@ const ScanCardScreen: React.FC<Props> = ({ navigation, route }) => {
                   {shouldShowSuccess ? (
                     <SuccessIcon color={COLORS.success} />
                   ) : (
-                    <Ionicons
-                      name="wifi-outline"
-                      size={44}
-                      color={COLORS.signalBright}
-                    />
+                    <NfcIcon size={52} color={COLORS.signalBright} />
                   )}
                 </Animated.View>
               </View>
@@ -890,7 +887,7 @@ const ScanCardScreen: React.FC<Props> = ({ navigation, route }) => {
                 subtitle={pinPromptSubtitle}
                 ctaLabel={primaryButtonLabel}
                 heroIconName={
-                  mode === 'init' ? 'shield-checkmark-outline' : 'wifi-outline'
+                  mode === 'init' ? 'shield-checkmark-outline' : 'nfc'
                 }
                 headerSlot={
                   <View style={styles.pinPromptHeader}>

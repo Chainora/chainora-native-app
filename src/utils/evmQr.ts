@@ -1,14 +1,16 @@
-import { getAddress } from 'viem';
+import { formatEther, getAddress } from 'viem';
 
 export type ReceiveQrPayload = {
   address: string;
   chainId?: number;
+  // Native amount from the EIP-681 `value` parameter (wei), formatted in ether units.
+  amount?: string;
 };
 
 const EVM_ADDRESS_PATTERN = '0x[a-fA-F0-9]{40}';
 const PLAIN_ADDRESS_REGEX = new RegExp(`^${EVM_ADDRESS_PATTERN}$`);
 const RECEIVE_URI_REGEX = new RegExp(
-  `^ethereum:(?:pay-)?(${EVM_ADDRESS_PATTERN})(?:@(\\d+))?(?:[/?].*)?$`,
+  `^ethereum:(?:pay-)?(${EVM_ADDRESS_PATTERN})(?:@(\\d+))?(?:/[^?]*)?(?:\\?(.*))?$`,
   'i',
 );
 
@@ -27,6 +29,34 @@ const parseChainId = (value: string | undefined): number | null | undefined => {
 
   const chainId = Number(value);
   return Number.isSafeInteger(chainId) && chainId > 0 ? chainId : null;
+};
+
+// EIP-681 allows `value=2.014e18`; only whole wei amounts are accepted.
+const parseValueParam = (query: string | undefined): string | undefined => {
+  if (!query) {
+    return undefined;
+  }
+
+  const raw = query
+    .split('&')
+    .map(pair => pair.split('='))
+    .find(([key]) => key === 'value')?.[1];
+  const match = raw ? /^(\d+)(?:\.(\d+))?(?:e(\d+))?$/i.exec(raw) : null;
+  if (!match) {
+    return undefined;
+  }
+
+  const [, whole, fraction = '', exponent = '0'] = match;
+  const shift = Number(exponent) - fraction.length;
+  if (shift < 0 && /[^0]/.test(fraction.slice(fraction.length + shift))) {
+    return undefined;
+  }
+
+  const digits = shift >= 0
+    ? whole + fraction + '0'.repeat(shift)
+    : (whole + fraction).slice(0, shift);
+  const wei = BigInt(digits || '0');
+  return wei > 0n ? formatEther(wei) : undefined;
 };
 
 const toChecksumAddress = (value: string): string | null => {
@@ -70,8 +100,10 @@ export const parseReceiveQrPayload = (
     return null;
   }
 
+  const amount = parseValueParam(match[3]);
   return {
     address,
     ...(chainId === undefined ? {} : { chainId }),
+    ...(amount === undefined ? {} : { amount }),
   };
 };

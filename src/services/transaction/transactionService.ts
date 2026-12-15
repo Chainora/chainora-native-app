@@ -189,9 +189,11 @@ const buildSignedLegacyTx = (params: {
     encodeAddress(params.to),
     encodeInteger(params.value),
     encodeBytes(params.data),
-    encodeBytes(hexToBytes(params.v.slice(2))),
-    encodeBytes(hexToBytes(params.r.slice(2))),
-    encodeBytes(hexToBytes(params.s.slice(2))),
+    // RLP integers must be minimal: a 32-byte r or s with a leading 0x00 byte
+    // (about 1 in 128 signatures) is rejected by nodes as non-canonical.
+    encodeInteger(BigInt(params.v)),
+    encodeInteger(BigInt(params.r)),
+    encodeInteger(BigInt(params.s)),
   ];
   return encodeList(fields);
 };

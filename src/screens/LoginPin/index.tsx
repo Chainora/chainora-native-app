@@ -119,7 +119,7 @@ export const LoginPinScreen: React.FC<Props> = ({ navigation }) => {
             title={t('loginWelcomeBack')}
             subtitle={t('loginEnterPinSubtitle')}
             ctaLabel={t('loginPrimaryAction')}
-            heroIconName="wifi-outline"
+            heroIconName="nfc"
             animateHero
           />
         </View>

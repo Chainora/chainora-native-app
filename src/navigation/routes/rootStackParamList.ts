@@ -47,6 +47,7 @@ export type RootStackParamList = {
     publicKeyHex?: string;
     chainKey: WalletHomeNetworkKey;
     initialRecipient?: string;
+    initialAmount?: string;
     result?: {
       transactionHash: string;
       amount: string;

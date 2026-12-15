@@ -155,6 +155,10 @@ export const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
   },
+  // lets the details shrink and scroll so PIN and Confirm stay above the keyboard
+  sheetScroll: {
+    flexShrink: 1,
+  },
   sheetScrollContent: {
     gap: 14,
     paddingBottom: 2,
